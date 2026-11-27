@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>АГРО БАР 2 🐂🥃</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1408; --panel:#1a2410; --gold:#d4a017; --red:#8b1a1a;
+    --green:#2e7d32; --text:#e8e0d0; --accent:#c9a227;
+  }
+  *{box-sizing:border-box; font-family:'Georgia',serif;}
+  body{margin:0; background:radial-gradient(circle at 50% 0%, #2a3018, #080a04 70%);
+       color:var(--text); min-height:100vh; display:flex; flex-direction:column;}
+  header{text-align:center; padding:14px; border-bottom:2px solid var(--gold);
+         background:linear-gradient(180deg,#141a0e,#080a04);}
+  header h1{margin:0; color:var(--gold); letter-spacing:3px; font-size:24px;
+            text-shadow:0 0 12px #d4a01788;}
+  header small{color:#8a9a5a;}
+  main{flex:1; display:grid; grid-template-columns:1fr 340px; gap:12px; padding:12px;
+       max-width:1200px; margin:0 auto; width:100%;}
+  #table{background:radial-gradient(ellipse at center,#1f2a14,#0a0f06);
+         border:3px solid #3a4a18; border-radius:12px; padding:16px; position:relative;
+         min-height:480px; box-shadow:inset 0 0 60px #000;}
+  .player{background:#1a2410; border:2px solid #3a4a18; border-radius:10px;
+          padding:8px; margin:6px 0; display:flex; align-items:center; gap:8px;
+          transition:.2s;}
+  .player.active{border-color:var(--gold); box-shadow:0 0 15px #d4a01766;}
+  .player.dead{opacity:.35; filter:grayscale(1); text-decoration:line-through;}
+  .avatar{width:44px; height:44px; border-radius:50%; display:flex; align-items:center;
+          justify-content:center; font-size:22px; flex-shrink:0;
+          background:#000; border:2px solid #555;}
+  .player .info{flex:1; font-size:13px;}
+  .player .info b{color:var(--gold); font-size:14px;}
+  .badge{font-size:11px; color:#9a8a6a; display:block;}
+  #log{height:130px; overflow-y:auto; background:#080a04; border:1px solid #2a3a0a;
+       border-radius:8px; padding:8px; font-size:12px; line-height:1.5; margin-top:8px;}
+  #log div{border-bottom:1px dashed #1a2410; padding:2px 0;}
+  #log .me{color:#7ec8ff;} #log .sys{color:#d4a017;} #log .bad{color:#ff6b6b;}
+  #log .good{color:#7ed87e;} #log .chat{color:#c9a227;}
+  aside{background:#141a0e; border:2px solid #3a4a18; border-radius:12px; padding:14px;
+        display:flex; flex-direction:column; gap:10px; max-height:90vh; overflow-y:auto;}
+  button{background:linear-gradient(180deg,#3a4a18,#1a2408); color:var(--gold);
+         border:1px solid #6a7a20; border-radius:8px; padding:10px 14px; cursor:pointer;
+         font-size:14px; letter-spacing:1px; transition:.15s; font-weight:bold;}
+  button:hover:not(:disabled){background:linear-gradient(180deg,#5a6a20,#2a3410);
+         box-shadow:0 0 12px #d4a01755;}
+  button:disabled{opacity:.4; cursor:not-allowed;}
+  button.danger{color:#ff6b6b; border-color:#8b1a1a; background:linear-gradient(180deg,#3a1010,#1a0808);}
+  button.danger:hover:not(:disabled){box-shadow:0 0 12px #ff000088;}
+  button.good{color:#7ed87e; border-color:#2e7d32; background:linear-gradient(180deg,#103a10,#081a08);}
+  input{width:100%; padding:9px; background:#080a04; border:1px solid #4a5a20;
+        color:var(--text); border-radius:6px; font-size:14px; font-family:monospace;}
+  .hand{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-top:12px;}
+  .card{width:52px; height:74px; background:linear-gradient(145deg,#f5f0e0,#d0c8b0);
+        border-radius:6px; border:2px solid #8a7a5a; display:flex; flex-direction:column;
+        align-items:center; justify-content:center; cursor:pointer; color:#1a1208;
+        font-weight:bold; font-size:15px; position:relative; transition:.15s; user-select:none;}
+  .card:hover{transform:translateY(-4px);}
+  .card.sel{border-color:var(--gold); box-shadow:0 0 12px var(--gold); transform:translateY(-6px);}
+  .card.red{color:#8b1a1a;}
+  .card .suit{font-size:18px;}
+  .card .rank{font-size:16px; line-height:1;}
+  .center{text-align:center;}
+  .pill{display:inline-block; background:#2a3a10; border:1px solid #6a7a20;
+        border-radius:20px; padding:3px 10px; font-size:12px; color:#d4a017; margin:2px;}
+  #claimbox{background:#080a04; border:1px solid #6a7a20; border-radius:8px;
+            padding:10px; text-align:center; margin-top:8px;}
+  #claimbox b{color:var(--gold); font-size:16px;}
+  .status{font-size:13px; color:#9a8a6a; text-align:center; padding:4px;}
+  #overlay{position:fixed; inset:0; background:#000000ee; display:none;
+           align-items:center; justify-content:center; flex-direction:column; z-index:999;
+           text-align:center; padding:20px;}
+  #overlay.show{display:flex;}
+  .bull{font-size:80px; animation:shake .4s infinite;}
+  @keyframes shake{0%,100%{transform:rotate(-8deg) scale(1);}50%{transform:rotate(8deg) scale(1.1);}}
+  .overlay-title{color:#ff5a2b; font-size:32px; letter-spacing:4px; margin:10px;}
+  .overlay-text{color:#c9a227; font-size:16px; max-width:500px; line-height:1.6;}
+  .menu{max-width:420px; margin:40px auto; padding:24px; background:#141a0e;
+        border:2px solid var(--gold); border-radius:14px; box-shadow:0 0 40px #d4a01733;}
+  .menu h2{color:var(--gold); text-align:center; margin-top:0;}
+  .menu p{color:#9a8a6a; font-size:13px; line-height:1.5;}
+  .code-box{font-family:monospace; font-size:22px; color:var(--gold); background:#080a04;
+            padding:12px; border-radius:8px; text-align:center; letter-spacing:4px;
+            border:1px dashed #6a7a20; margin:8px 0;}
+  .row{display:flex; gap:8px; margin:8px 0;}
+  .char-select{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:12px 0;}
+  .char-btn{padding:12px 6px; font-size:12px; display:flex; flex-direction:column;
+            align-items:center; gap:4px;}
+  .char-btn .emo{font-size:26px;}
+  .char-btn.picked{border-color:var(--gold); background:linear-gradient(180deg,#5a6a20,#2a3410);
+                   box-shadow:0 0 15px var(--gold);}
+  .ability-tag{font-size:10px; color:#7ec8ff;}
+  .tiny{font-size:11px; color:#6a7a3a;}
+  .hidden{display:none !important;}
+  #timerBar{height:8px; background:#2a3a10; border-radius:4px; overflow:hidden; margin-top:6px;}
+  #timerFill{height:100%; background:linear-gradient(90deg,var(--gold),#ff5a2b);
+             width:100%; transition:width .3s linear;}
+  #timerText{font-size:11px; color:#9a8a6a; text-align:center;}
+  #chatPanel{display:flex; flex-direction:column; gap:6px; margin-top:10px;
+             border-top:1px dashed #3a4a18; padding-top:10px;}
+  #chatLog{height:140px; overflow-y:auto; background:#080a04; border:1px solid #2a3a0a;
+           border-radius:6px; padding:6px; font-size:12px;}
+  #chatLog div{padding:2px 0;}
+  #chatLog .who{color:var(--gold);}
+  #chatInput{font-family:inherit; font-size:12px; padding:6px;}
+  .chat-row{display:flex; gap:4px;}
+  .chat-row button{padding:6px 10px; font-size:12px;}
+  .spectator-badge{background:linear-gradient(90deg,#ff5a2b,#8b1a1a); color:#fff;
+                   padding:4px 12px; border-radius:20px; font-size:12px;
+                   letter-spacing:2px; display:inline-block; margin-bottom:8px;
+                   animation:pulse 1.5s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.6;}}
+  #spectatorBar{background:linear-gradient(90deg,#1a0808,#0a0404); border:1px solid #8b1a1a;
+                border-radius:8px; padding:8px; margin-bottom:8px; text-align:center;}
+  @keyframes boom{0%{transform:scale(1);}50%{transform:scale(1.05); background:#ff000022;}100%{transform:scale(1);}}
+  .shooting{animation:boom .5s;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌾 АГРО БАР 2 🐂</h1>
+  <small>Кто не блефует — тот едет к Медному Быку</small>
+</header>
+
+<!-- ==== МЕНЮ ==== -->
+<div id="menu" class="menu">
+  <h2>Вход в Агро Бар</h2>
+  <p>Игра на 2–4 игроков. Создай комнату или введи код друга.</p>
+
+  <label>Твой ник:</label>
+  <input id="nick" placeholder="Heisenberg" maxlength="14">
+
+  <label style="margin-top:10px; display:block;">Выбери персонажа:</label>
+  <div class="char-select">
+    <button class="char-btn" data-char="gus">🕴️ <span>Гус Фринг</span><span class="ability-tag">+1 карта в руке</span></button>
+    <button class="char-btn" data-char="saul">👔 <span>Сол Гудман</span><span class="ability-tag">1× спасение от обвинения</span></button>
+    <button class="char-btn" data-char="walter">🎩 <span>Уолтер Вайт</span><span class="ability-tag">Сбросить 1 карту</span></button>
+  </div>
+
+  <div class="row">
+    <button id="createBtn" style="flex:1;">➕ Создать комнату</button>
+    <button id="joinBtn" style="flex:1;">🔗 Войти по коду</button>
+  </div>
+  <div id="joinArea" class="hidden">
+    <input id="codeInput" placeholder="Введи код комнаты (6 симв.)" maxlength="6" style="text-transform:uppercase;">
+    <button id="doJoin" style="width:100%; margin-top:8px;">Войти</button>
+  </div>
+  <div id="roomInfo" class="hidden">
+    <p class="center">Код комнаты:</p>
+    <div id="myCode" class="code-box">------</div>
+    <p class="tiny center">Скинь код друзьям. Ждём игроков...</p>
+    <button id="startBtn" class="good" style="width:100%;" disabled>▶ Начать игру (мин. 2)</button>
+    <div id="lobbyList" style="margin-top:10px;"></div>
+  </div>
+  <p id="statusMsg" class="status"></p>
+</div>
+
+<!-- ==== ИГРА ==== -->
+<main id="game" class="hidden">
+  <section id="table">
+    <div id="spectatorBar" class="hidden">
+      <div class="spectator-badge">🐂 МЕДНЫЙ БЫК — ЗРИТЕЛЬ 🐂</div>
+      <div class="tiny">Ты выбыл. Наблюдай и пиши в чат.</div>
+    </div>
+    <div id="players"></div>
+    <div id="claimbox">
+      <div class="status" id="turnInfo">—</div>
+      <div id="timerBar"><div id="timerFill"></div></div>
+      <div id="timerText"></div>
+      <div id="lastClaim" style="color:#9a8a6a; font-size:13px; margin-top:6px;">Заявок пока нет</div>
+    </div>
+    <div class="hand" id="myHand"></div>
+    <div id="actions" class="center" style="margin-top:10px;"></div>
+    <div id="log"></div>
+  </section>
+
+  <aside>
+    <div class="center">
+      <div class="pill" id="roomPill">Room: —</div>
+      <div class="pill" id="myCharPill">—</div>
+    </div>
+    <hr style="border-color:#3a4a18; width:100%;">
+
+    <div id="chatPanel">
+      <b style="color:var(--gold); font-size:13px;">💬 Чат бара</b>
+      <div id="chatLog"></div>
+      <div class="chat-row">
+        <input id="chatInput" placeholder="Сообщение..." maxlength="80">
+        <button id="chatSend">→</button>
+      </div>
+    </div>
+
+    <div class="tiny" id="rules">
+      <b style="color:var(--gold);">Правила:</b><br>
+      • Ход: заяви карты (масть/ранг). Можно блефовать.<br>
+      • Остальные: <b>«Лжец!»</b> или <b>«Верю»</b>.<br>
+      • Поймали ложь → курок себе. Не поймали → курок тому, кто проверял.<br>
+      • В револьвере: 1 боевой из 6.<br>
+      • Проиграл → <b>Медный Бык</b> 🐂<br>
+      • <b>Таймер:</b> 30 сек на ход.
+    </div>
+    <button id="leaveBtn" class="danger" style="margin-top:auto;">Выйти</button>
+  </aside>
+</main>
+
+<!-- ==== ОВЕРЛЕЙ МЕДНОГО БЫКА ==== -->
+<div id="overlay">
+  <div class="bull">🐂</div>
+  <div class="overlay-title">МЕДНЫЙ БЫК</div>
+  <div class="overlay-text" id="overlayText"></div>
+  <button class="danger" style="margin-top:24px;" id="overlayContinue">Войти в лобби зрителей</button>
+</div>
+
+<script>
+/* ================= УТИЛИТЫ ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const rnd = n => Math.floor(Math.random()*n);
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; };
+
+function hashCards(cards) {
+  const str = cards.map(c => c.r + c.s).sort().join('');
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(16);
+}
+
+const CHARS = {
+  gus:    {name:'Гус Фринг',   emo:'🕴️', color:'#d4a017'},
+  saul:   {name:'Сол Гудман',  emo:'👔', color:'#4a9ecc'},
+  walter: {name:'Уолтер Вайт', emo:'🎩', color:'#c9a227'},
+};
+
+const SUITS = ['♠','♥','♦','♣'];
+const RANKS = ['A','K','Q','J'];
+const TURN_TIME = 30;
+
+/* ================= СОСТОЯНИЕ ================= */
+const G = {
+  myId: null, myName:'', myChar:'gus',
+  roomCode: null, hostId: null,
+  isHost: false, peer: null, conns: {},
+  players: {},
+  order: [],
+  turnIdx: 0,
+  phase: 'lobby',
+  currentClaim: null,
+  lastMove: null,
+  revolverChamber: 0,
+  bulletPos: 0,
+  myCards: [],
+  saulUsed: false,
+  walterUsed: false,
+  isSpectator: false,
+  _lastActualCards: null,
+  _lastCommitHash: null,
+  _myLastPlayed: null,
+  _pendingChallenge: null,
+  _revealedCards: null,
+  _revealedHash: null,
+  _pendingSaulId: null,
+  _pendingLoser: null,
+  _pendingReason: null,
+  timerInterval: null,
+  timeLeft: 0,
+  chatHistory: [],
+};
+
+/* ================= PEER / СЕТЬ ================= */
+function initPeer(id) {
+  return new Promise((resolve, reject) => {
+    const p = new Peer(id, {debug:1});
+    p.on('open', pid => { G.peer = p; resolve(pid); });
+    p.on('error', e => reject(e));
+  });
+}
+
+function broadcast(data, except=null) {
+  for (const pid in G.conns) {
+    if (pid === except) continue;
+    try { G.conns[pid].send(data); } catch(e){}
+  }
+}
+
+function sendTo(pid, data) {
+  try { G.conns[pid]?.send(data); } catch(e){}
+}
+
+function genCode() {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s=''; for(let i=0;i<6;i++) s+=c[rnd(c.length)]; return s;
+}
+
+async function createRoom() {
+  const code = genCode();
+  G.roomCode = code;
+  G.isHost = true;
+  try {
+    await initPeer('agrobar2-'+code);
+    G.myId = 'agrobar2-'+code;
+    G.hostId = G.myId;
+    G.players[G.myId] = {id:G.myId, name:G.myName, char:G.myChar, alive:true, cardsCount:0, isSpectator:false};
+    G.order = [G.myId];
+    setupPeerListeners();
+    showRoomInfo();
+    logSys('Комната создана. Код: '+code);
+    renderLobby();
+  } catch(e) {
+    $('#statusMsg').textContent = 'Ошибка сети: '+e.message;
+  }
+}
+
+function joinRoom() {
+  const code = ($('#codeInput').value||'').trim().toUpperCase();
+  if (code.length !== 6) { $('#statusMsg').textContent='Код должен быть 6 символов'; return; }
+  G.roomCode = code;
+  G.isHost = false;
+  initPeer('agrobar2-'+code+'-'+rnd(9999999)).then(pid => {
+    G.myId = pid;
+    const conn = G.peer.connect('agrobar2-'+code, {reliable:true});
+    conn.on('open', () => {
+      G.conns['host'] = conn;
+      conn.send({t:'join', id:G.myId, name:G.myName, char:G.myChar});
+      $('#statusMsg').textContent = 'Подключено! Ждём старта...';
+      setupPeerListeners();
+      showRoomInfo();
+    });
+    conn.on('data', handleData);
+    conn.on('close', () => { $('#statusMsg').textContent='Соединение с хостом потеряно'; });
+    conn.on('error', e => { $('#statusMsg').textContent='Ошибка: '+e; });
+  }).catch(e => { $('#statusMsg').textContent='Ошибка: '+e.message; });
+}
+
+function setupPeerListeners() {
+  if (!G.peer) return;
+  G.peer.on('connection', conn => {
+    conn.on('open', () => { G.conns[conn.peer] = conn; });
+    conn.on('data', d => handleData(d, conn));
+  });
+}
+
+/* ================= ОБРАБОТКА ДАННЫХ ================= */
+function handleData(data, conn) {
+  const from = conn?.peer || data.id;
+
+  switch(data.t) {
+    case 'join':
+      if (!G.isHost) return;
+      if (G.phase !== 'lobby') { sendTo(from, {t:'err', msg:'Игра уже началась'}); return; }
+      if (Object.keys(G.players).length >= 4) { sendTo(from, {t:'err', msg:'Комната полна'}); return; }
+      if (G.conns[from]) return;
+      G.conns[from] = conn;
+      G.players[from] = {id:from, name:data.name, char:data.char, alive:true, cardsCount:0, isSpectator:false};
+      G.order.push(from);
+      sendTo(from, {t:'lobby', players: G.players, order: G.order, code:G.roomCode, chat:G.chatHistory});
+      broadcast({t:'lobby', players: G.players, order: G.order, chat:G.chatHistory}, from);
+      logSys(`${data.name} зашёл в Агро Бар (${CHARS[data.char].name})`);
+      renderLobby();
+      break;
+
+    case 'lobby':
+      if (G.isHost) return;
+      G.players = data.players;
+      G.order = data.order;
+      G.hostId = Object.keys(data.players)[0];
+      if (data.chat) {
+        for (const c of data.chat) addChat(c.who, c.text);
+        G.chatHistory = data.chat;
+      }
+      renderLobby();
+      break;
+
+    case 'start':
+      if (G.isHost) return;
+      applyStart(data);
+      break;
+
+    case 'deal':
+      G.myCards = data.cards;
+      G.currentClaim = null;
+      G.phase = 'playing';
+      renderGame();
+      logSys('Карты разданы.');
+      break;
+
+    case 'claim':
+      G.currentClaim = data.claim;
+      G.lastMove = {by:data.by, count:data.count};
+      G.turnIdx = data.turnIdx;
+      G._lastCommitHash = data.commitHash;
+      logMove(data.by, data.count, data.claim);
+      renderGame();
+      startTurnTimer();
+      break;
+
+    case 'challenge':
+      applyChallengeResult(data);
+      break;
+
+    case 'next':
+      G.turnIdx = data.turnIdx;
+      G.currentClaim = null;
+      G.lastMove = null;
+      G._lastCommitHash = null;
+      renderGame();
+      startTurnTimer();
+      break;
+
+    case 'dead':
+      if (G.players[data.id]) G.players[data.id].alive = false;
+      if (data.id === G.myId) {
+        G.isSpectator = true;
+        showBull(data.msg);
+      }
+      renderGame();
+      break;
+
+    case 'end':
+      G.phase = 'ended';
+      logSys(data.msg);
+      renderGame();
+      stopTurnTimer();
+      break;
+
+    case 'err':
+      $('#statusMsg').textContent = data.msg;
+      break;
+
+    case 'log':
+      log(data.text, data.cls);
+      break;
+
+    case 'chat':
+      addChat(data.who, data.text);
+      G.chatHistory.push({who:data.who, text:data.text});
+      if (G.chatHistory.length > 100) G.chatHistory.shift();
+      break;
+
+    case 'challengeRequest':
+      if (G.isHost) resolveChallenge(data);
+      break;
+
+    case 'requestReveal':
+      sendTo(G.hostId, {t:'reveal', cards:G._myLastPlayed || [], hash:hashCards(G._myLastPlayed || [])});
+      break;
+
+    case 'reveal':
+      if (G.isHost) {
+        G._revealedCards = data.cards;
+        G._revealedHash = data.hash;
+        if (G._pendingChallenge) finalizeChallenge();
+      }
+      break;
+
+    case 'saulOffer':
+      if (confirm('👔 Использовать право на ложное обвинение и спастись? (1 раз за игру)')) {
+        sendTo(G.hostId, {t:'saulAccept'});
+      } else {
+        sendTo(G.hostId, {t:'saulDecline'});
+      }
+      break;
+
+    case 'saulAccept':
+      if (G.isHost) {
+        if (G._pendingSaulId) applySaulSave(G._pendingSaulId, G._pendingReason || '');
+        G._pendingSaulId = null;
+      }
+      break;
+
+    case 'saulDecline':
+      if (G.isHost) {
+        if (G._pendingLoser) applyChallengeShoot(G._pendingLoser, G._pendingReason || '', true);
+        G._pendingLoser = null;
+      }
+      break;
+
+    case 'claim':
+      if (G.isHost) handleClaimHost(data);
+      break;
+  }
+}
+
+/* ================= ЛОББИ ================= */
+function showRoomInfo() {
+  $('#roomInfo').classList.remove('hidden');
+  $('#myCode').textContent = G.roomCode;
+  if (G.isHost) $('#startBtn').classList.remove('hidden');
+  renderLobby();
+}
+
+function renderLobby() {
+  const el = $('#lobbyList');
+  if (!el) return;
+  el.innerHTML = '<b style="color:var(--gold); font-size:12px;">Игроки ('+Object.keys(G.players).length+'/4):</b>';
+  for (const id in G.players) {
+    const p = G.players[id];
+    el.innerHTML += `<div style="font-size:13px; padding:4px; color:${id===G.myId?'#7ec8ff':'#c9a227'};">
+      ${CHARS[p.char].emo} ${p.name} ${id===G.myId?'(ты)':''}</div>`;
+  }
+  if (G.isHost) {
+    $('#startBtn').disabled = Object.keys(G.players).length < 2;
+    $('#startBtn').classList.toggle('hidden', false);
+  }
+}
+
+/* ================= СТАРТ ================= */
+function startGame() {
+  if (!G.isHost) return;
+  if (Object.keys(G.players).length < 2) return;
+  G.phase = 'playing';
+  G.revolverChamber = 0;
+  G.bulletPos = rnd(6);
+  G.order = Object.keys(G.players);
+  shuffle(G.order);
+  G.turnIdx = 0;
+  const initData = {order:G.order, players:G.players, bulletPos:G.bulletPos};
+  broadcast({t:'start', ...initData});
+  applyStart(initData);
+  dealCards();
+}
+
+function applyStart(data) {
+  G.phase = 'playing';
+  G.order = data.order;
+  G.players = data.players;
+  for (const id in G.players) { G.players[id].alive = true; G.players[id].isSpectator = false; }
+  G.bulletPos = data.bulletPos;
+  G.revolverChamber = 0;
+  G.turnIdx = 0;
+  G.currentClaim = null;
+  G.lastMove = null;
+  G.isSpectator = false;
+  $('#menu').classList.add('hidden');
+  $('#game').classList.remove('hidden');
+  renderGame();
+  startTurnTimer();
+}
+
+function dealCards() {
+  const deck = [];
+  for (const s of SUITS) for (const r of RANKS) deck.push({s,r});
+  shuffle(deck);
+  for (const id of G.order) {
+    let n = 5;
+    if (G.players[id].char === 'gus') n = 6;
+    const cards = deck.splice(0, n);
+    if (id === G.myId) G.myCards = cards;
+    else sendTo(id, {t:'deal', cards});
+    G.players[id].cardsCount = n;
+  }
+  G.phase = 'playing';
+  G.turnIdx = 0;
+  renderGame();
+  logSys('Игра началась! Первым ходит: '+nameOf(G.order[0]));
+  startTurnTimer();
+}
+
+/* ================= ХОД ================= */
+function currentPlayerId() { return G.order[G.turnIdx]; }
+function nameOf(id) { return G.players[id]?.name || '???'; }
+function charOf(id) { return CHARS[G.players[id]?.char] || CHARS.gus; }
+
+function renderGame() {
+  if (G.phase === 'lobby') return;
+  const pl = $('#players');
+  pl.innerHTML = '';
+  for (const id of G.order) {
+    const p = G.players[id];
+    const isActive = currentPlayerId() === id;
+    const div = document.createElement('div');
+    div.className = 'player' + (isActive?' active':'') + (!p.alive?' dead':'');
+    div.innerHTML = `
+      <div class="avatar" style="color:${charOf(id).color}">${charOf(id).emo}</div>
+      <div class="info">
+        <b>${p.name}${id===G.myId?' (ты)':''}${p.isSpectator?' 🐂':''}</b>
+        <span class="badge">${charOf(id).name} • карт: ${p.cardsCount}${!p.alive?' • ВЫБЫЛ':''}</span>
+      </div>
+      ${isActive?'<span style="color:var(--gold); font-size:20px;">▶</span>':''}
+    `;
+    pl.appendChild(div);
+  }
+  const turnId = currentPlayerId();
+  if (G.phase === 'ended') $('#turnInfo').textContent = 'Игра окончена';
+  else if (G.isSpectator) $('#turnInfo').innerHTML = '<span style="color:#ff5a2b;">Наблюдаешь за игрой</span>';
+  else if (turnId === G.myId) $('#turnInfo').innerHTML = '<b style="color:var(--gold);">Твой ход</b>';
+  else $('#turnInfo').textContent = 'Ходит: ' + nameOf(turnId);
+
+  if (G.lastMove) {
+    $('#lastClaim').innerHTML = `${nameOf(G.lastMove.by)} заявил: <b style="color:var(--gold)">${G.lastMove.count} × ${G.currentClaim.rank}${G.currentClaim.suit}</b>`;
+  } else $('#lastClaim').textContent = 'Заявок пока нет';
+
+  renderHand();
+  renderActions();
+  $('#roomPill').textContent = 'Room: ' + G.roomCode;
+  $('#myCharPill').textContent = charOf(G.myId).emo + ' ' + charOf(G.myId).name;
+  $('#spectatorBar').classList.toggle('hidden', !G.isSpectator);
+}
+
+function renderHand() {
+  const h = $('#myHand');
+  h.innerHTML = '';
+  if (G.isSpectator) { h.innerHTML = '<div class="status">🐂 Ты в лобби Медного Быка. Карт нет.</div>'; return; }
+  G.myCards.forEach((c, i) => {
+    const el = document.createElement('div');
+    el.className = 'card' + (c.s==='♥'||c.s==='♦'?' red':'');
+    el.dataset.idx = i;
+    el.innerHTML = `<div class="suit">${c.s}</div><div class="rank">${c.r}</div>`;
+    el.onclick = () => toggleCard(i);
+    h.appendChild(el);
+  });
+}
+
+let selectedCards = new Set();
+function toggleCard(i) {
+  if (G.isSpectator) return;
+  if (selectedCards.has(i)) selectedCards.delete(i);
+  else selectedCards.add(i);
+  $$('#myHand .card').forEach((el, idx) => { el.classList.toggle('sel', selectedCards.has(idx)); });
+  renderActions();
+}
+
+function renderActions() {
+  const a = $('#actions');
+  a.innerHTML = '';
+  if (G.phase === 'ended') return;
+  if (G.isSpectator) { a.innerHTML = '<div class="status">Только смотришь и пишешь в чат</div>'; return; }
+  const turnId = currentPlayerId();
+  if (turnId === G.myId) {
+    const ranks = ['A','K','Q','J'];
+    const suits = ['♠','♥','♦','♣'];
+    const sel = [...selectedCards];
+    if (sel.length === 0) a.innerHTML = '<div class="status">Выбери карты для заявки</div>';
+    else {
+      a.innerHTML = `
+        <div style="margin-bottom:6px; font-size:12px; color:#9a8a6a;">Заявляю:</div>
+        <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:6px;">
+          <span style="color:var(--gold);">${sel.length} ×</span>
+          <select id="claimRank" style="padding:6px; background:#080a04; color:var(--gold); border:1px solid #6a7a20; border-radius:6px;">
+            ${ranks.map(r=>`<option>${r}</option>`).join('')}
+          </select>
+          <select id="claimSuit" style="padding:6px; background:#080a04; color:var(--gold); border:1px solid #6a7a20; border-radius:6px;">
+            ${suits.map(s=>`<option>${s}</option>`).join('')}
+          </select>
+        </div>
+        <button class="good" id="submitClaim">✔ Заявить (можно врать)</button>
+      `;
+      $('#submitClaim').onclick = () => doClaim(sel, $('#claimRank').value, $('#claimSuit').value);
+    }
+    if (G.players[G.myId].char==='walter' && !G.walterUsed) {
+      a.innerHTML += '<button class="danger" id="walterDrop" style="margin-top:6px;">🎩 Способность: сбросить 1 карту</button>';
+      $('#walterDrop').onclick = useWalterAbility;
+    }
+    return;
+  }
+  if (G.lastMove && G.lastMove.by !== G.myId) {
+    a.innerHTML = `<button class="danger" id="btnLie">🚨 ЛЖЕЦ!</button><button id="btnBelieve">✅ Верю</button>`;
+    $('#btnLie').onclick = () => doChallenge(true);
+    $('#btnBelieve').onclick = () => doChallenge(false);
+    return;
+  }
+  a.innerHTML = '<div class="status">Ожидание...</div>';
+}
+
+/* ================= ЗАЯВКА ================= */
+function doClaim(indices, rank, suit) {
+  const played = indices.map(i => G.myCards[i]);
+  G._myLastPlayed = played;
+  G.myCards = G.myCards.filter((_, i) => !indices.includes(i));
+  G.players[G.myId].cardsCount = G.myCards.length;
+  selectedCards.clear();
+  const claim = {rank, suit};
+  const nextIdx = (G.turnIdx + 1) % G.order.length;
+  const commitHash = hashCards(played);
+  const payload = {t:'claim', by:G.myId, count:played.length, claim, turnIdx:nextIdx, commitHash, played};
+  if (G.isHost) handleClaimHost(payload);
+  else {
+    sendTo(G.hostId, payload);
+    G.currentClaim = claim;
+    G.lastMove = {by:G.myId, count:played.length};
+    G.turnIdx = nextIdx;
+    logMove(G.myId, played.length, claim);
+    renderGame();
+    startTurnTimer();
+  }
+}
+
+function handleClaimHost(payload) {
+  G._lastActualCards = payload.played;
+  G._lastCommitHash = payload.commitHash;
+  G._lastClaimBy = payload.by;
+  G.currentClaim = payload.claim;
+  G.lastMove = {by:payload.by, count:payload.count};
+  G.turnIdx = payload.turnIdx;
+  broadcast({t:'claim', by:payload.by, count:payload.count, claim:payload.claim, turnIdx:payload.turnIdx, commitHash:payload.commitHash});
+  logMove(payload.by, payload.count, payload.claim);
+  renderGame();
+  startTurnTimer();
+}
+
+function logMove(by, count, claim) {
+  log(`🎴 ${nameOf(by)} заявил: ${count} × ${claim.rank}${claim.suit}`, 'me');
+}
+
+/* ================= ЧЕЛЛЕНДЖ ================= */
+function doChallenge(sayLie) {
+  if (!G.lastMove) return;
+  const payload = {t:'challengeRequest', challenger:G.myId, claimedBy:G.lastMove.by, sayLie, count:G.lastMove.count, claim:G.currentClaim};
+  if (G.isHost) resolveChallenge(payload);
+  else { sendTo(G.hostId, payload); log('🚨 Ты сказал: ' + (sayLie?'ЛЖЕЦ!':'Верю'), 'sys'); }
+}
+
+function resolveChallenge(payload) {
+  if (!G.isHost) return;
+  const {challenger, claimedBy, sayLie, count, claim} = payload;
+  if (claimedBy === G.myId) {
+    finalizeChallengeWithCards(payload, G._lastActualCards, G._lastCommitHash);
+  } else {
+    G._pendingChallenge = payload;
+    G._revealedCards = null;
+    sendTo(claimedBy, {t:'requestReveal'});
+    setTimeout(() => {
+      if (G._pendingChallenge && !G._revealedCards) {
+        logSys('Игрок не раскрыл карты — авто-поражение');
+        G._revealedCards = [];
+        G._revealedHash = '0';
+        finalizeChallenge();
+      }
+    }, 3000);
+  }
+}
+
+function finalizeChallenge() {
+  const payload = G._pendingChallenge;
+  if (!payload) return;
+  const cards = G._revealedCards || [];
+  finalizeChallengeWithCards(payload, cards, G._revealedHash || '0');
+  G._pendingChallenge = null;
+  G._revealedCards = null;
+  G._revealedHash = null;
+}
+
+function finalizeChallengeWithCards(payload, actualCards, actualHash) {
+  const {challenger, claimedBy, sayLie, count, claim} = payload;
+  const wasLying = !actualCards || actualCards.length !== count ||
+                   actualCards.some(c => c.r !== claim.rank || c.s !== claim.suit);
+  let loser = null, reason = '';
+  if (sayLie) {
+    if (wasLying) { loser = claimedBy; reason = `🔍 ${nameOf(claimedBy)} врал! Карты: ${cardsStr(actualCards)}`; }
+    else { loser = challenger; reason = `🔍 ${nameOf(challenger)} обвинил зря! ${nameOf(claimedBy)} был честен: ${cardsStr(actualCards)}`; }
+  } else {
+    if (wasLying) { loser = challenger; reason = `🔍 ${nameOf(challenger)} поверил, а ${nameOf(claimedBy)} врал: ${cardsStr(actualCards)}`; }
+    else {
+      reason = `🔍 Все честно. ${cardsStr(actualCards)}. Ход переходит.`;
+      broadcast({t:'challenge', resolved:true, loser:null, reason, wasLying});
+      applyChallengeResult({resolved:true, loser:null, reason, wasLying});
+      return;
+    }
+  }
+  if (loser === claimedBy && G.players[claimedBy]?.char === 'saul' && !G.saulUsed) {
+    const saulId = claimedBy;
+    if (saulId === G.myId) { applySaulSave(saulId, reason); return; }
+    else {
+      G._pendingSaulId = saulId;
+      G._pendingLoser = loser;
+      G._pendingReason = reason;
+      sendTo(saulId, {t:'saulOffer', reason});
+      setTimeout(() => {
+        if (G._pendingSaulId === saulId) {
+          applyChallengeShoot(loser, reason, true);
+          G._pendingSaulId = null;
+        }
+      }, 2500);
+      return;
+    }
+  }
+  applyChallengeShoot(loser, reason, wasLying);
+}
+
+function applySaulSave(saulId, reason) {
+  G.saulUsed = true;
+  const msg = `👔 ${nameOf(saulId)} использовал право на ложное обвинение и спасся!`;
+  logSys(msg);
+  broadcast({t:'log', text:msg, cls:'good'});
+  broadcast({t:'challenge', resolved:true, loser:null, reason, wasLying:true, saulSaved:true});
+  G.currentClaim = null;
+  G.lastMove = null;
+  G.turnIdx = (G.order.indexOf(saulId) + 1) % G.order.length;
+  broadcast({t:'next', turnIdx:G.turnIdx});
+  renderGame();
+  startTurnTimer();
+}
+
+function applyChallengeShoot(loser, reason, wasLying) {
+  broadcast({t:'challenge', resolved:true, loser, reason, wasLying});
+  applyChallengeResult({resolved:true, loser, reason, wasLying});
+}
+
+function applyChallengeResult(data) {
+  logSys(data.reason);
+  if (!data.loser) {
+    G.currentClaim = null; G.lastMove = null; G._lastActualCards = null; G._lastCommitHash = null;
+    renderGame(); return;
+  }
+  G.revolverChamber++;
+  const hit = (G.revolverChamber - 1) === G.bulletPos;
+  document.body.classList.add('shooting');
+  setTimeout(() => document.body.classList.remove('shooting'), 500);
+  if (hit) {
+    G.players[data.loser].alive = false;
+    G.players[data.loser].isSpectator = true;
+    const msg = `💀 ${nameOf(data.loser)} отправляется к Медному Быку!`;
+    log(msg, 'bad');
+    broadcast({t:'dead', id:data.loser, msg});
+    if (data.loser === G.myId) { G.isSpectator = true; showBull(msg); }
+    const alive = G.order.filter(id => G.players[id].alive);
+    if (alive.length <= 1) {
+      G.phase = 'ended';
+      const winner = alive[0];
+      const endMsg = `🏆 Победитель: ${nameOf(winner)}!`;
+      broadcast({t:'end', msg:endMsg});
+      logSys(endMsg);
+      stopTurnTimer();
+    } else {
+      G.turnIdx = (G.order.indexOf(data.loser) + 1) % G.order.length;
+      G.currentClaim = null; G.lastMove = null;
+      broadcast({t:'next', turnIdx:G.turnIdx});
+      startTurnTimer();
+    }
+  } else {
+    log('🔫 Щёлк! Холостой.', 'good');
+    G.currentClaim = null; G.lastMove = null;
+    G.turnIdx = (G.turnIdx + 1) % G.order.length;
+    broadcast({t:'next', turnIdx:G.turnIdx});
+    startTurnTimer();
+  }
+  G._lastActualCards = null; G._lastCommitHash = null;
+  renderGame();
+}
+
+function cardsStr(cards) {
+  if (!cards || !cards.length) return '[нет карт]';
+  return cards.map(c => c.r+c.s).join(' ');
+}
+
+/* ================= СПОСОБНОСТИ ================= */
+function useWalterAbility() {
+  if (G.walterUsed || G.myCards.length === 0) return;
+  const idx = rnd(G.myCards.length);
+  G.myCards.splice(idx, 1);
+  G.players[G.myId].cardsCount = G.myCards.length;
+  G.walterUsed = true;
+  log('🎩 Уолтер сбросил 1 карту (способность)', 'sys');
+  renderGame();
+}
+
+/* ================= ТАЙМЕР ================= */
+function startTurnTimer() {
+  stopTurnTimer();
+  if (G.phase !== 'playing' || G.isSpectator) return;
+  G.timeLeft = TURN_TIME;
+  updateTimerUI();
+  G.timerInterval = setInterval(() => {
+    G.timeLeft--;
+    updateTimerUI();
+    if (G.timeLeft <= 0) { stopTurnTimer(); autoPass(); }
+  }, 1000);
+}
+
+function stopTurnTimer() {
+  if (G.timerInterval) { clearInterval(G.timerInterval); G.timerInterval = null; }
+  G.timeLeft = 0;
+  updateTimerUI();
+}
+
+function updateTimerUI() {
+  const fill = $('#timerFill');
+  if (!fill) return;
+  const pct = Math.max(0, (G.timeLeft / TURN_TIME) * 100);
+  fill.style.width = pct + '%';
+  fill.style.background = pct > 50 ? 'linear-gradient(90deg,var(--gold),#ff5a2b)'
+                                    : pct > 20 ? '#ff5a2b' : '#ff0000';
+  const t = $('#timerText');
+  if (t) t.textContent = G.timeLeft > 0 ? `${G.timeLeft} сек` : '';
+}
+
+function autoPass() {
+  if (currentPlayerId() === G.myId && !G.isSpectator) {
+    if (G.myCards.length === 0) {
+      const nextIdx = (G.turnIdx + 1) % G.order.length;
+      G.turnIdx = nextIdx;
+      broadcast({t:'next', turnIdx:nextIdx});
+      renderGame();
+      return;
+    }
+    const c = G.myCards[0];
+    selectedCards.clear(); selectedCards.add(0);
+    setTimeout(() => {
+      if (currentPlayerId() === G.myId) doClaim([0], c.r, c.s);
+    }, 200);
+    logSys('⏰ Время вышло — авто-ход');
+  }
+}
+
+/* ================= ЧАТ ================= */
+function addChat(who, text) {
+  const el = $('#chatLog');
+  if (!el) return;
+  const d = document.createElement('div');
+  d.innerHTML = `<span class="who">${escapeHtml(who)}:</span> ${escapeHtml(text)}`;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function sendChat() {
+  const inp = $('#chatInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  const who = G.myName || '???';
+  addChat(who, text);
+  G.chatHistory.push({who, text});
+  if (G.chatHistory.length > 100) G.chatHistory.shift();
+  if (G.isHost) broadcast({t:'chat', who, text});
+  else sendTo(G.hostId, {t:'chat', who, text});
+}
+
+/* ================= БЫК ================= */
+function showBull(msg) {
+  $('#overlayText').innerHTML = (msg || 'Ты проиграл.') + '<br><br><i>«Я — тот, кто стучит».</i>';
+  $('#overlay').classList.add('show');
+}
+
+$('#overlayContinue').onclick = () => {
+  $('#overlay').classList.remove('show');
+  renderGame();
+};
+
+/* ================= UI ================= */
+let pickedChar = 'gus';
+$$('.char-btn').forEach(b => {
+  b.onclick = () => {
+    pickedChar = b.dataset.char;
+    $$('.char-btn').forEach(x => x.classList.remove('picked'));
+    b.classList.add('picked');
+  };
+});
+$$('.char-btn')[0].classList.add('picked');
+
+$('#createBtn').onclick = () => {
+  G.myName = $('#nick').value.trim() || 'Heisenberg';
+  G.myChar = pickedChar;
+  createRoom();
+};
+
+$('#joinBtn').onclick = () => $('#joinArea').classList.toggle('hidden');
+
+$('#doJoin').onclick = () => {
+  G.myName = $('#nick').value.trim() || 'Heisenberg';
+  G.myChar = pickedChar;
+  joinRoom();
+};
+
+$('#startBtn').onclick = () => { if (G.isHost) startGame(); };
+$('#leaveBtn').onclick = () => location.reload();
+$('#chatSend').onclick = sendChat;
+$('#chatInput').addEventListener('keypress', e => { if (e.key==='Enter') sendChat(); });
+
+G.myName = 'Heisenberg';
+</script>
+</body>
+</html>
